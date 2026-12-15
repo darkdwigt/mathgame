@@ -19,8 +19,9 @@ def spoken(t):
     t = re.sub(r"starts with ([A-Z])\.$", lambda m: f"starts with {NAMES[m[1]]}.", t)
     return t[0].upper() + t[1:]
 def trim(a, sr):
-    loud = np.where(np.abs(a) > 0.012)[0]
-    a = a[max(0, loud[0] - int(.04 * sr)): loud[-1] + int(.12 * sr)]
+    h = sr // 100  # cut the faint breath the voice leaves after the last word
+    e = np.sqrt(np.add.reduceat(a * a, np.arange(0, len(a), h)) / h); q = np.where(e > .018)[0]
+    a = a[max(0, q[0] * h - int(.04 * sr)): (q[-1] + 1) * h + int(.04 * sr)]
     rms = np.sqrt(np.mean(a[np.abs(a) > .02] ** 2))
     a = np.clip(a * min(.16 / rms, .97 / np.abs(a).max()), -1, 1)
     n = int(.015 * sr); a[:n] *= np.linspace(0, 1, n); a[-n:] *= np.linspace(1, 0, n)
@@ -31,7 +32,7 @@ def main(lines, models):
     for i, t in enumerate(json.load(open(lines, encoding="utf-8"))):
         a, sr = k.create(spoken(t), voice=VOICE, speed=SPEED, lang="en-gb")
         a = trim(a, sr); secs += len(a) / sr
-        mp3 = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", "-b:a", "48k", "-write_xing", "0", "-map_metadata", "-1", "-f", "mp3", "-"],
+        mp3 = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", "-b:a", "40k", "-write_xing", "0", "-map_metadata", "-1", "-f", "mp3", "-"],
                              input=a.astype("<f4").tobytes(), capture_output=True, check=True).stdout
         index[t] = [len(blob), len(mp3)]; blob += mp3
         if i % 100 == 0: print(i, flush=True)
