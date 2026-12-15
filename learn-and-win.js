@@ -20,8 +20,8 @@ const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!==u
 
 /* ==================== TALKING ==================== */
 let voice=null,quiet=false,primed=false,sayT=0;
-function findVoice(){if(!window.speechSynthesis)return;const v=speechSynthesis.getVoices();for(const l of['en-ZA','en-GB','en-AU','en-US','en']){const m=v.filter(x=>x.lang.replace('_','-').startsWith(l));if(m.length){voice=m.find(x=>/enhanced|premium|siri/i.test(x.name+x.voiceURI))||m[0];return;}}}
-if(window.speechSynthesis){findVoice();try{speechSynthesis.addEventListener('voiceschanged',findVoice);}catch(e){}}
+function findVoice(){if(!window.speechSynthesis)return;try{const v=speechSynthesis.getVoices();for(const l of['en-ZA','en-GB','en-AU','en-US','en']){const m=v.filter(x=>x.lang.replace('_','-').startsWith(l));if(m.length){voice=m.find(x=>/enhanced|premium|siri/i.test(x.name+x.voiceURI))||m[0];return;}}}catch(e){}}
+if(window.speechSynthesis){setTimeout(findVoice,400);try{speechSynthesis.addEventListener('voiceschanged',findVoice);}catch(e){}}
 function prime(){if(primed||!window.speechSynthesis)return;primed=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);}catch(e){}}   // iPads only allow talking after a first tap
 function hush(){clearTimeout(sayT);if(window.speechSynthesis)try{speechSynthesis.cancel();}catch(e){}if(G.duck)G.duck(false);}
 function say(t){if(quiet||!window.speechSynthesis||!t)return;clearTimeout(sayT);try{speechSynthesis.cancel();}catch(e){}
@@ -176,13 +176,23 @@ const css=el('style');css.textContent=`
 .lw-seg{display:flex;gap:8px}.lw-stats>div{display:grid;grid-template-columns:minmax(0,1.200fr) minmax(0,1.500fr) auto;gap:12px;align-items:center;margin:8px 0}.lw-stats i{height:14px;background:#e2daec;border-radius:9px;overflow:hidden}.lw-stats b{display:block;height:100%;background:#1fa056}.lw-small{font-size:15px;color:#5c5170}.lw-msg{background:#ffe3e3;padding:10px 14px;border-radius:10px}
 .lw-gate{max-width:340px;text-align:center;padding-top:6vh}.lw-gate h2{text-align:center}.lw-gate p{font-size:24px}.lw-gate output{display:block;font-size:40px;font-weight:800;height:58px}.lw-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.lw-box .lw-pad button{min-height:66px;font-size:22px;padding:0}
 @media(max-width:640px),(max-height:520px){.lw-gear{min-height:36px;font-size:13px;padding:0 12px;top:calc(4px + env(safe-area-inset-top,0px));right:8px}#lw-ban{top:calc(70px + env(safe-area-inset-top,0px));border-width:5px;padding:6px 12px}.lw-pips svg{width:22px;height:22px}.lw-slots svg{width:20px;height:20px}.lw-strip>.lw-pic,.lw-strip>img{width:70px;height:70px}.lw-set{grid-template-columns:60px minmax(0,1fr)}.lw-box .lw-thumb{width:60px;height:60px}.lw-set .lw-acts{grid-column:1/-1}.lw-prize .lw-n{font-size:12px;padding:1px 6px}.lw-n svg{width:11px;height:11px}}
+.lw-err{position:fixed;z-index:99;left:12px;right:12px;bottom:12px;background:#fff;color:#241a33;border-radius:16px;padding:14px 18px;font:500 16px/1.4 -apple-system,system-ui,sans-serif;display:flex;gap:12px;align-items:center;flex-wrap:wrap;box-shadow:0 6px 24px #0005}.lw-err button{font:inherit;min-height:44px;padding:0 18px;border-radius:10px;border:0;background:#5a2fa0;color:#fff;margin-left:auto}
 @media(prefers-reduced-motion:reduce){.lw-rain{display:none}}`;
 document.head.append(css);
 /* games block touch scrolling, the grown-ups' screen needs it */
 for(const n of['touchstart','touchmove','pointerdown'])window.addEventListener(n,e=>{if(e.target.closest&&e.target.closest('.lw-up'))e.stopPropagation();},{capture:true,passive:true});
-addEventListener('pointerdown',prime,{capture:true});addEventListener('click',prime,{capture:true});
+addEventListener('click',prime,{capture:true});   // a click counts as a real tap on iPads, pointerdown does not
+/* if a tap on a button never turns into a click, press the button anyway */
+let downOn=null,clicked=0;
+addEventListener('pointerdown',e=>{downOn=e.target.closest&&e.target.closest('button');},{capture:true});
+addEventListener('click',()=>{clicked=Date.now();},{capture:true});
+addEventListener('pointerup',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&b===downOn&&!b.disabled&&e.pointerType==='touch'){const t=Date.now();setTimeout(()=>{if(clicked<t&&b.isConnected)b.click();},600);}downOn=null;},{capture:true});
 addEventListener('pagehide',hush);
 
+/* if something does break, say so on the screen instead of doing nothing */
+let told=false;
+function trouble(m){if(told)return;told=true;const d=el('div','lw-err');d.append(el('b','','The game hit a problem'),el('span','',esc(m).slice(0,400)));const b=el('button','','Reload');b.onclick=()=>location.reload();d.append(b);(document.body||document.documentElement).append(d);}
+addEventListener('error',e=>{if(e.message&&e.message!=='Script error.')trouble(e.message+' (line '+e.lineno+')');});
 window.LW={SET,PER,NEED,init(o){Object.assign(G,o);},begin,ask,answer,finish,praise,stars,setStars,setOf,sets,prizeButton,prizeName,strip,celebrate,grownups,gear,card,say,hush,hide,pips,
   mute(m){quiet=m;if(m)hush();},allOpen:()=>!!db.all[G.game],pause(){hush();},_db:()=>db,_kinds:KINDS,_tiers:TIERS};
 })();

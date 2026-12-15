@@ -56,7 +56,10 @@ pictures, never text alone.
 - **A wrong answer is gentle:** no lost life, the right answer is shown and said.
 - Question kinds are in `KINDS` and the four difficulty steps in `TIERS`. Kinds that go wrong
   come up more often. Each question gives 3 options that must all be different.
-- A new game: include the script, `LW.init({game, levels, duck, changed})`, call `LW.begin(level)`
+- **Each game must be one file.** The kit is pasted into the games between the `learn-and-win`
+  markers by `python3 build-kids-games.py`. Edit `learn-and-win.js`, then run that. A separate
+  script file once left Play doing nothing when the file did not load.
+- A new game: put `<script src="learn-and-win.js"></script>` before the game's script and run the build, `LW.init({game, levels, duck, changed})`, call `LW.begin(level)`
   at the start, `LW.ask(level)` when a question nears (draw `LW.card(q.opts[i])` on three
   targets and slow down so there are about 7 seconds), `LW.answer(q, i)`, then `LW.finish(level)`
   and `LW.celebrate(set)` when it returns `newPrize`. Put `class="lw-pips"` in the HUD, and
