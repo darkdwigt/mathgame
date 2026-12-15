@@ -40,12 +40,34 @@ new game, copy the engine verbatim and change **only** the `GAME` config object
   picked; a wrong block costs one of 3 lives. Content lives in the `QUESTIONS` array
   (`steps` + exactly `12 − steps.length` `traps`). Its own dark "sweet shop" look (Fredoka +
   Nunito), deliberately not the pastel kid theme. SA notation: decimal comma, m·s⁻².
-- `jelly-slash.html` — **Not part of the shared engine, and not a maths game.** A 3D
-  endless-runner style sword game for ages 4+, drawn with raw WebGL and no libraries. Drag
-  left/right is the only control. Levels are text rows in the `LEVELS` array (legend in the
-  comment above it); always leave one lane free of `#`. Everything on screen is a list of
-  primitive parts (`model([...])`). Headless check: set `manual=true`, then
-  `play(i); bot=true; dragged=true;` and call `step(1/60)` until `state` is `win`.
+- `jelly-slash.html`, `turbo-coast.html`, `learn-and-win.js` — **Not part of the shared
+  engine.** Games for ages 4 to 7, see "Kids' games" below.
+
+## Kids' games (learning, stars and prizes)
+Every game for young children, including any new one, must teach something and use
+`learn-and-win.js` for it. The players cannot read, so instructions are spoken and shown as
+pictures, never text alone.
+
+- **Stars only come from learning.** Each level asks 3 questions, one star per right answer.
+  Winning, speed or collecting things must not give stars (use gems, cars, swords for that).
+- **Five levels are a set; its 15 stars win a real prize**, shown as a picture next to the set.
+  Only the first set of Jelly Slash starts as frozen yoghurt. Others start as a surprise box, so
+  a game never promises a prize nobody agreed to. Grown-ups choose in the Grown-ups screen.
+- **A wrong answer is gentle:** no lost life, the right answer is shown and said.
+- Question kinds are in `KINDS` and the four difficulty steps in `TIERS`. Kinds that go wrong
+  come up more often. Each question gives 3 options that must all be different.
+- A new game: include the script, `LW.init({game, levels, duck, changed})`, call `LW.begin(level)`
+  at the start, `LW.ask(level)` when a question nears (draw `LW.card(q.opts[i])` on three
+  targets and slow down so there are about 7 seconds), `LW.answer(q, i)`, then `LW.finish(level)`
+  and `LW.celebrate(set)` when it returns `newPrize`. Put `class="lw-pips"` in the HUD, and
+  `LW.prizeButton(set)` and `LW.gear()` on the menu. Keep level counts in multiples of 5.
+- Progress is in localStorage (`learn-and-win-1`, plus one key per game). Keep the keys.
+- `jelly-slash.html`: raw WebGL, no libraries. Levels are text rows in `LEVELS` (legend above it);
+  always leave one lane free of `#`. Questions are slotted in by `withQuestions`.
+- `turbo-coast.html`: raw WebGL2. Tracks are wiggly loops in `TRACKS`; races 6 to 10 are the same
+  loops reversed. All car and sign designs are original; do not add real car brands.
+- Headless check for both: `manual=true`, start a level (`play(i)` or `start(i)`), `bot=true;
+  dragged=true;` then `step(1/60)` until `state` changes. `botWrong=true` answers wrongly.
 
 ## The shared engine (identical in every game)
 
