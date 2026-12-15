@@ -60,10 +60,14 @@ pictures, never text alone.
   markers by `python3 build-kids-games.py`. Edit `learn-and-win.js`, then run that. A separate
   script file once left Play doing nothing when the file did not load.
 - A new game: put `<script src="learn-and-win.js"></script>` before the game's script and run the build, `LW.init({game, levels, duck, changed})`, call `LW.begin(level)`
-  at the start, `LW.ask(level)` when a question nears (draw `LW.card(q.opts[i])` on three
-  targets and slow down so there are about 7 seconds), `LW.answer(q, i)`, then `LW.finish(level)`
+  at the start, then `LW.prepare(level)` three times and draw `LW.card(q.opts[i])` while the level
+  loads (doing it mid-game makes an iPad stutter). Call `LW.show(q)` when the question nears and
+  slow down so there are about 7 seconds, `LW.answer(q, i)`, then `LW.finish(level)`
   and `LW.celebrate(set)` when it returns `newPrize`. Put `class="lw-pips"` in the HUD, and
   `LW.prizeButton(set)` and `LW.gear()` on the menu. Keep level counts in multiples of 5.
+- **The voice is recorded**, in `kids-voice.bin`. After changing any spoken line, export
+  `LW._lines()` and run `make-voice.py`. Lines without a recording use the device's own voice,
+  which is unclear and freezes iPads for a moment, so record everything.
 - Progress is in localStorage (`learn-and-win-1`, plus one key per game). Keep the keys.
 - `jelly-slash.html`: raw WebGL, no libraries. Levels are text rows in `LEVELS` (legend above it);
   always leave one lane free of `#`. Questions are slotted in by `withQuestions`.

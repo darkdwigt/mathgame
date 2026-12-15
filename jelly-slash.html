@@ -169,13 +169,23 @@ const mix=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=R(0,i);[a[i],a[j
 const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e;};
 
 /* ==================== TALKING ==================== */
-let voice=null,quiet=false,primed=false,sayT=0;
+/* Every line is recorded (kids-voice.bin, made by make-voice.py). A line is a list of parts, so a few clips make many
+   sentences. If the recordings cannot load, or a part was never recorded, the device's own voice says it. */
+let voice=null,quiet=false,primed=false,turn=0,sayT=0,clips=null,pack=null,node=null,decoded={},vol=null,ownCtx=null;
+fetch('kids-voice.bin').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}).then(b=>{const n=new DataView(b).getUint32(0,true);clips=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)));pack=b;clips.at0=4+n;}).catch(()=>{clips=null;});
+function audio(){try{if(G.audio)return G.audio();const C=window.AudioContext||window.webkitAudioContext;if(!ownCtx&&C)ownCtx=new C();if(ownCtx&&ownCtx.state!=='running')ownCtx.resume();return ownCtx;}catch(e){return null;}}
 function findVoice(){if(!window.speechSynthesis)return;try{const v=speechSynthesis.getVoices();for(const l of['en-ZA','en-GB','en-AU','en-US','en']){const m=v.filter(x=>x.lang.replace('_','-').startsWith(l));if(m.length){voice=m.find(x=>/enhanced|premium|siri/i.test(x.name+x.voiceURI))||m[0];return;}}}catch(e){}}
 if(window.speechSynthesis){setTimeout(findVoice,400);try{speechSynthesis.addEventListener('voiceschanged',findVoice);}catch(e){}}
-function prime(){if(primed||!window.speechSynthesis)return;primed=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);}catch(e){}}   // iPads only allow talking after a first tap
-function hush(){clearTimeout(sayT);if(window.speechSynthesis)try{speechSynthesis.cancel();}catch(e){}if(G.duck)G.duck(false);}
-function say(t){if(quiet||!window.speechSynthesis||!t)return;clearTimeout(sayT);try{speechSynthesis.cancel();}catch(e){}
-  sayT=setTimeout(()=>{try{const u=new SpeechSynthesisUtterance(t);if(voice)u.voice=voice;u.lang=voice?voice.lang:'en-ZA';u.rate=.86;u.pitch=1.12;u.onend=u.onerror=()=>G.duck&&G.duck(false);if(G.duck)G.duck(true);speechSynthesis.speak(u);sayT=setTimeout(()=>G.duck&&G.duck(false),9000);}catch(e){}},70);}
+function prime(){if(primed)return;primed=true;audio();if(!window.speechSynthesis||(clips&&!Object.keys(db.label).length))return;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);}catch(e){}}   // iPads only allow talking after a first tap
+function stopTalk(){turn++;clearTimeout(sayT);if(node){try{node.onended=null;node.stop();}catch(e){}node=null;}if(window.speechSynthesis)try{if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();}catch(e){}}
+function hush(){stopTalk();if(G.duck)G.duck(false);}
+function clip(c,t){if(decoded[t])return Promise.resolve(decoded[t]);const[o,n]=clips[t],d=pack.slice(clips.at0+o,clips.at0+o+n);return new Promise((ok,no)=>{const p=c.decodeAudioData(d,ok,no);if(p&&p.catch)p.catch(no);}).then(b=>decoded[t]=b);}
+function device(t){return new Promise(ok=>{if(!window.speechSynthesis)return ok();const u=new SpeechSynthesisUtterance(t);if(voice)u.voice=voice;u.lang=voice?voice.lang:'en-ZA';u.rate=.86;u.pitch=1.1;u.onend=u.onerror=()=>ok();setTimeout(ok,1500+t.length*110);speechSynthesis.speak(u);});}
+async function say(line){if(quiet||!line)return;const parts=(Array.isArray(line)?line:[line]).filter(Boolean);stopTalk();const me=turn;if(G.duck)G.duck(true);
+  try{const c=audio(),can=c&&c.state==='running'&&clips;const bufs=await Promise.all(parts.map(t=>can&&clips[t]?clip(c,t).catch(()=>null):null));
+    for(let i=0;i<parts.length;i++){if(turn!==me)return;if(bufs[i]){if(!vol||vol.context!==c){vol=c.createGain();vol.gain.value=1.25;vol.connect(c.destination);}await new Promise(ok=>{const n=node=c.createBufferSource();n.buffer=bufs[i];n.connect(vol);n.onended=ok;n.start();sayT=setTimeout(ok,bufs[i].duration*1000+400);});}else await device(parts[i]);}
+  }catch(e){}
+  if(turn===me&&G.duck)G.duck(false);}
 
 /* ==================== QUESTIONS ====================
    Things a question can show:  {w:'5'} text   {e:'🍎'} picture   {e:'🍎',n:4} a group   {s:'circle',c:'#f00'} shape */
@@ -188,31 +198,37 @@ const LOOK={B:'DPR',D:'BOP',P:'BRD',M:'NW',N:'MH',W:'MV',V:'WU',C:'GO',G:'CO',O:
 const RHYME=[[['🐱','cat'],[['🎩','hat'],['🦇','bat']]],[['⭐','star'],[['🚗','car']]],[['🐝','bee'],[['🌳','tree'],['🔑','key']]],[['🐭','mouse'],[['🏠','house']]],[['🌙','moon'],[['🥄','spoon']]],[['🦊','fox'],[['📦','box']]],[['🐸','frog'],[['🐶','dog']]],[['🐍','snake'],[['🎂','cake']]],[['👑','king'],[['💍','ring']]],[['🐐','goat'],[['⛵','boat'],['🧥','coat']]],[['🪁','kite'],[['💡','light']]],[['🐻','bear'],[['🍐','pear'],['🪑','chair']]]];
 const numOpts=(n,lo,hi)=>{const c=mix([n-1,n+1,n-2,n+2,n+3].filter(x=>x>=lo&&x<=hi&&x!==n)).sort((a,b)=>Math.abs(a-n)-Math.abs(b-n)+(Math.random()-.5)).slice(0,2);return[n,...c].map(x=>({w:String(x),say:String(x)}));};
 const letterOpts=l=>{const o=LOOK[l]||'';const all=Object.keys(WORDS).filter(x=>x!==l);const a=pick(all.filter(x=>!o.includes(x))),b=pick(all.filter(x=>x!==a));return[l,a,b].map(x=>({w:x,say:x}));};
+const many=(n,e)=>{const t=THINGS.find(x=>x[0]===e);return`${n} ${n===1?t[2]:t[1]}.`;};
+const YES=['Yes!','Well done!','Great!','That is right!'];
 const KINDS={
-  count:{name:'Counting',f(t){const hi=[5,9,10,10][t],n=R(t?3:1,hi),[e,p]=pick(THINGS);return{say:`Count the ${p}. How many?`,show:[{e,n}],opts:numOpts(n,1,hi+1),good:`${n} ${n===1?pick(['']):p}`};}},
-  number:{name:'Finding numbers',f(t){const n=R([1,4,10,11][t],[5,10,15,20][t]);return{say:`Find the number ${n}.`,show:[{ear:1}],opts:numOpts(n,0,20),good:`number ${n}`};}},
-  letter:{name:'Finding letters',f(){const l=pick(Object.keys(WORDS)),[e,w]=pick(WORDS[l]);return{say:`Find the letter ${l}. ${l} is for ${w}.`,show:[{ear:1},{e}],opts:letterOpts(l),good:`${l} is for ${w}`};}},
-  first:{name:'First sounds',f(){const l=pick(Object.keys(WORDS).filter(x=>!'UZ'.includes(x))),[e,w]=pick(WORDS[l]);const o=letterOpts(l);if(l==='C')o.forEach((x,i)=>{if(i&&x.w==='K')x.w=x.say='M';});if(l==='K')o.forEach((x,i)=>{if(i&&x.w==='C')x.w=x.say='B';});if(o[1].w===o[2].w)o[2]={w:o[1].w==='T'?'S':'T',say:o[1].w==='T'?'S':'T'};return{say:`${w}. What letter does ${w} start with?`,show:[{e}],opts:o,good:`${w} starts with ${l}`};}},
-  shape:{name:'Shapes',f(t){const s=mix(SHAPES.slice(0,t?8:6)),c=pick(COL);if((s[0]==='rectangle'&&s.slice(1,3).includes('square')))s[s.indexOf('square')]='star';if(s[0]==='oval'&&s.slice(1,3).includes('circle'))s[s.indexOf('circle')]='heart';return{say:`Find the ${s[0]}.`,show:[{ear:1}],opts:[...new Set(s)].slice(0,3).map(x=>({s:x,c,say:x})),good:s[0]};}},
-  most:{name:'More and less',f(t){const [e,p]=pick(THINGS),a=mix([1,2,3,4,5,6,7].slice(0,t?7:6)),less=t>0&&Math.random()<.5;let o=a.slice(0,3).sort((x,y)=>less?x-y:y-x);if(Math.abs(o[0]-o[1])<2&&t<2){o=less?[1,4,6]:[6,3,2];}return{say:less?`Which one has the fewest ${p}?`:`Which one has the most ${p}?`,show:[{ear:1},{e}],opts:o.map(n=>({e,n,say:n+' '+p})),good:`${o[0]} is the ${less?'fewest':'most'}`};}},
-  next:{name:'What number comes next',f(t){const n=R(1,[3,6,9,16][t]);return{say:`${n}, ${n+1}, ${n+2}. What comes next?`,show:[n,n+1,n+2].map(x=>({w:String(x)})).concat({w:'?'}),opts:numOpts(n+3,1,21),good:`${n}, ${n+1}, ${n+2}, ${n+3}`};}},
-  pattern:{name:'Patterns',f(t){const s=mix(THINGS).slice(0,3).map(x=>x[0]),p=t<2?pick(['ABAB','ABCAB','AABA']):pick(['ABBAB','ABCABC','AABBAAB','ABCAB']),nx={ABAB:'A',ABCAB:'C',AABA:'A',ABBAB:'B',ABCABC:'A',AABBAAB:'B'}[p],k='ABC'.indexOf(nx);const nm=THINGS.find(x=>x[0]===s[k])[2];return{say:'Look at the pattern. What comes next?',show:[...p].map(c=>({e:s['ABC'.indexOf(c)]})).concat({w:'?'}),opts:[k,...[0,1,2].filter(x=>x!==k)].map(i=>({e:s[i],say:THINGS.find(x=>x[0]===s[i])[2]})),good:`the ${nm}`};}},
-  add:{name:'Adding',f(t){const m=t<3?5:10,a=R(1,m-1),b=R(1,Math.min(m-a,t<3?3:5)),[e,p,o]=pick(THINGS);return{say:`${a} ${a===1?o:p}, and ${b} more. How many altogether?`,show:[{e,n:a},{w:'+'},{e,n:b}],opts:numOpts(a+b,1,11),good:`${a} and ${b} make ${a+b}`};}},
-  take:{name:'Taking away',f(){const a=R(3,6),b=R(1,a-1),[e,p,o]=pick(THINGS);return{say:`${a} ${p}. Take away ${b}. How many are left?`,show:[{e,n:a,x:b}],opts:numOpts(a-b,0,7),good:`${a} take away ${b} is ${a-b}`};}},
-  rhyme:{name:'Rhyming',f(){const r=pick(RHYME),[e,w]=r[0],g=pick(r[1]);const bad=mix(RHYME.filter(x=>x!==r&&!(w==='bear'&&0)).map(x=>pick(x[1])).filter(x=>x[1]!=='chair'||w!=='bear')).slice(0,2);return{say:`What rhymes with ${w}? ${[g,...bad].map(x=>x[1]).sort().join(', ')}.`,show:[{ear:1},{e}],opts:[g,...bad].map(x=>({e:x[0],say:x[1]})),good:`${w}, ${g[1]}`};}},
+  count:{name:'Counting',f(t){const hi=[5,9,10,10][t],n=R(t?3:1,hi),[e,p]=pick(THINGS);return{say:[`Count the ${p}. How many?`],show:[{e,n}],opts:numOpts(n,1,hi+1),good:many(n,e)};}},
+  number:{name:'Finding numbers',f(t){const n=R([1,4,10,11][t],[5,10,15,20][t]);return{say:[`Find the number ${n}.`],show:[{ear:1}],opts:numOpts(n,0,20),good:`Number ${n}.`};}},
+  letter:{name:'Finding letters',f(){const l=pick(Object.keys(WORDS)),[e,w]=pick(WORDS[l]);return{say:[`Find the letter ${l}. ${l} is for ${w}.`],show:[{ear:1},{e}],opts:letterOpts(l),good:`${l} is for ${w}.`};}},
+  first:{name:'First sounds',f(){const l=pick(Object.keys(WORDS).filter(x=>!'UZ'.includes(x))),[e,w]=pick(WORDS[l]);const o=letterOpts(l);if(l==='C')o.forEach((x,i)=>{if(i&&x.w==='K')x.w=x.say='M';});if(l==='K')o.forEach((x,i)=>{if(i&&x.w==='C')x.w=x.say='B';});if(o[1].w===o[2].w)o[2]={w:o[1].w==='T'?'S':'T',say:o[1].w==='T'?'S':'T'};return{say:[`What letter does ${w} start with?`],show:[{e}],opts:o,good:`${w} starts with ${l}.`};}},
+  shape:{name:'Shapes',f(t){const s=mix(SHAPES.slice(0,t?8:6)),c=pick(COL);if((s[0]==='rectangle'&&s.slice(1,3).includes('square')))s[s.indexOf('square')]='star';if(s[0]==='oval'&&s.slice(1,3).includes('circle'))s[s.indexOf('circle')]='heart';return{say:[`Find the ${s[0]}.`],show:[{ear:1}],opts:[...new Set(s)].slice(0,3).map(x=>({s:x,c,say:x})),good:`The ${s[0]}.`};}},
+  most:{name:'More and less',f(t){const [e,p]=pick(THINGS),a=mix([1,2,3,4,5,6,7].slice(0,t?7:6)),less=t>0&&Math.random()<.5;let o=a.slice(0,3).sort((x,y)=>less?x-y:y-x);if(Math.abs(o[0]-o[1])<2&&t<2){o=less?[1,4,6]:[6,3,2];}return{say:[less?`Which one has the fewest ${p}?`:`Which one has the most ${p}?`],show:[{ear:1},{e}],opts:o.map(n=>({e,n,say:n+' '+p})),good:`${o[0]} is the ${less?'fewest':'most'}.`};}},
+  next:{name:'What number comes next',f(t){const n=R(1,[3,6,9,16][t]);return{say:[`${n}, ${n+1}, ${n+2}. What comes next?`],show:[n,n+1,n+2].map(x=>({w:String(x)})).concat({w:'?'}),opts:numOpts(n+3,1,21),good:`${n}, ${n+1}, ${n+2}, ${n+3}.`};}},
+  pattern:{name:'Patterns',f(t){const s=mix(THINGS).slice(0,3).map(x=>x[0]),p=t<2?pick(['ABAB','ABCAB','AABA']):pick(['ABBAB','ABCABC','AABBAAB','ABCAB']),nx={ABAB:'A',ABCAB:'C',AABA:'A',ABBAB:'B',ABCABC:'A',AABBAAB:'B'}[p],k='ABC'.indexOf(nx);const nm=THINGS.find(x=>x[0]===s[k])[2];return{say:['Look at the pattern. What comes next?'],show:[...p].map(c=>({e:s['ABC'.indexOf(c)]})).concat({w:'?'}),opts:[k,...[0,1,2].filter(x=>x!==k)].map(i=>({e:s[i],say:THINGS.find(x=>x[0]===s[i])[2]})),good:`The ${nm}.`};}},
+  add:{name:'Adding',f(t){const m=t<3?5:10,a=R(1,m-1),b=R(1,Math.min(m-a,t<3?3:5)),[e,p,o]=pick(THINGS);return{say:[many(a,e),`And ${b} more. How many altogether?`],show:[{e,n:a},{w:'+'},{e,n:b}],opts:numOpts(a+b,1,11),good:`${a} and ${b} make ${a+b}.`};}},
+  take:{name:'Taking away',f(){const a=R(3,6),b=R(1,a-1),[e,p,o]=pick(THINGS);return{say:[many(a,e),`Take away ${b}. How many are left?`],show:[{e,n:a,x:b}],opts:numOpts(a-b,0,7),good:`${a} take away ${b} is ${a-b}.`};}},
+  rhyme:{name:'Rhyming',f(){const r=pick(RHYME),[e,w]=r[0],g=pick(r[1]);const bad=mix(RHYME.filter(x=>x!==r&&!(w==='bear'&&0)).map(x=>pick(x[1])).filter(x=>x[1]!=='chair'||w!=='bear')).slice(0,2);return{say:[`What rhymes with ${w}?`,...[g,...bad].map(x=>x[1]+'.').sort()],show:[{ear:1},{e}],opts:[g,...bad].map(x=>({e:x[0],say:x[1]})),good:`${w} rhymes with ${g[1]}.`};}},
 };
 const TIERS=[['count','number','shape','letter','most'],['count','number','letter','pattern','next','shape','most'],['add','first','number','rhyme','pattern','next','letter'],['add','take','first','rhyme','number','next','pattern']];
-function ask(level){if(!run||run.level!==level)run={level,n:0,right:0,kinds:[]};
+/* prepare() does all the slow work (pictures, loading the recordings) while the level loads; show() is then instant */
+function prepare(level){if(!run||run.level!==level)run={level,n:0,right:0,kinds:[]};
   const sets=Math.ceil(G.levels/SET),tier=Math.max(0,Math.min(3,Math.floor(level/SET)*(sets<3?1:1)+(db.ease||0)));
   /* things he gets wrong come round more often */
   const pool=TIERS[tier].filter(k=>!run.kinds.includes(k)),wt=pool.map(k=>{const s=db.stat[k]||[0,0];return(lastKinds.includes(k)?.5:1)*(1+2.5*(s[1]?1-s[0]/s[1]:.3));});
   let x=Math.random()*wt.reduce((a,b)=>a+b,0),k=pool[0];for(let i=0;i<pool.length;i++){x-=wt[i];if(x<=0){k=pool[i];break;}}
-  const q=KINDS[k].f(tier),right=q.opts[0];q.opts=mix(q.opts);q.ans=q.opts.indexOf(right);q.kind=k;run.kinds.push(k);lastKinds=[k,...lastKinds].slice(0,3);banner(q);say(q.say);return q;}
+  const q=KINDS[k].f(tier),right=q.opts[0];q.opts=mix(q.opts);q.ans=q.opts.indexOf(right);q.kind=k;run.kinds.push(k);lastKinds=[k,...lastKinds].slice(0,3);q.ban=banner(q);q.card=card(q.opts[q.ans],180);warm([...q.say,q.good]);return q;}
+function show(q){hide();document.body.append(q.ban);say(q.say);return q;}
+function ask(level){return show(prepare(level));}
+function warm(a){const c=audio();if(c&&clips)for(const t of a)if(clips[t]&&!decoded[t])clip(c,t).catch(()=>{});}
 function answer(q,i){const ok=i===q.ans;const s=db.stat[q.kind]=db.stat[q.kind]||[0,0];s[1]++;if(ok)s[0]++;store();
   if(run){run.n++;if(ok)run.right++;run.log=[...(run.log||[]),ok];}pips();
-  say(ok?pick(['Yes!','Well done!','Great!','That is right!'])+' '+q.good+'.':`Good try. It was ${q.good}.`);
-  const b=document.querySelector('#lw-ban');if(b){b.classList.add(ok?'yes':'no');const c=b.querySelector('.lw-q');c.innerHTML='';c.append(card(q.opts[q.ans],180));}clearTimeout(banT);banT=setTimeout(hide,2300);return ok;}
-function begin(level){run={level,n:0,right:0,kinds:[]};hide();hush();pips();}
+  say(ok?[pick(YES),q.good]:['Good try. The answer is:',q.good]);
+  const b=document.querySelector('#lw-ban');if(b){b.classList.add(ok?'yes':'no');const c=b.querySelector('.lw-q');c.innerHTML='';c.append(q.card);}clearTimeout(banT);banT=setTimeout(hide,2300);return ok;}
+function begin(level){run={level,n:0,right:0,kinds:[]};hide();hush();pips();warm([...YES,'Good try. The answer is:']);}
 
 /* ==================== PICTURES ON CARDS ==================== */
 function shape(x,s,cx,cy,r,c){x.fillStyle=c;x.beginPath();
@@ -231,9 +247,9 @@ function card(it,n=256){const c=document.createElement('canvas');c.width=c.heigh
 
 /* ==================== QUESTION BANNER AND STAR SLOTS ==================== */
 let banT=0;
-function banner(q){hide();const b=el('button');b.id='lw-ban';b.setAttribute('aria-label','Hear the question again');const r=el('span','lw-q');
+function banner(q){const b=el('button');b.id='lw-ban';b.setAttribute('aria-label','Hear the question again');const r=el('span','lw-q');
   for(const it of q.show){const wide=it.n>2?(it.n>5?2.6:it.n*.56+.3):it.w==='+'?.5:1,n=176,c=document.createElement('canvas');c.width=n*wide;c.height=n;c.style.aspectRatio=wide+'/1';paint(c.getContext('2d'),it,0,0,n*wide,n);r.append(c);}
-  b.append(r);b.onclick=()=>say(q.say);b.lwQ=q;document.body.append(b);}
+  b.append(r);b.onclick=()=>say(q.say);return b;}
 function hide(){const b=document.getElementById('lw-ban');if(b)b.remove();}
 const STAR='<svg viewBox="0 0 24 24"><path d="M12 1.800l3.100 6.500 7.100.9-5.200 4.900 1.300 7.100L12 17.700l-6.300 3.500L7 14.100 1.800 9.200l7.100-.9z"/></svg>';
 function pips(){for(const e of document.querySelectorAll('.lw-pips')){const n=run?run.right:0;e.innerHTML=[0,1,2].map(i=>`<i class="${i<n?'on':''}">${STAR}</i>`).join('');e.setAttribute('aria-label',n+' of 3 stars');}}
@@ -262,14 +278,15 @@ const prizeKey=s=>db.prize[id(s)]||(s===0&&G.first?G.first:'gift');
 const prizeName=s=>{const k=prizeKey(s);return db.label[id(s)]||(k==='photo'?'your prize':PRIZES[k][0]);};
 const prizePic=s=>{const k=prizeKey(s);if(k==='photo'&&db.photo[id(s)]){const i=new Image();i.src=db.photo[id(s)];i.alt='';return i;}const d=el('span','lw-pic',PRIZES[k==='photo'?'gift':k][1]);return d;};
 function finish(level){const n=run&&run.level===level?run.right:0,s=setOf(level),was=setStars(s),m=mine();m[level]=Math.max(m[level]||0,n);const now=setStars(s),newPrize=now>=NEED&&!db.won[id(s)];if(newPrize)db.won[id(s)]={on:new Date().toLocaleDateString('en-CA'),given:false};store();return{stars:n,best:m[level],gained:now-was,newPrize,set:s};}
+const moreStars=n=>`Get ${n} more ${n===1?'star':'stars'} to win`;
 /* the prize as a button: picture, how full the star jar is, says what is needed */
 function prizeButton(s){const n=setStars(s),b=el('button','lw-prize'+(db.won[id(s)]?' won':''));b.type='button';b.style.setProperty('--p',n/NEED*100+'%');b.append(prizePic(s),el('span','lw-n',db.won[id(s)]?'<svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6" fill="none" stroke="#fff" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/></svg>':`${n}<small>/${NEED}</small>${STAR}`));
-  b.setAttribute('aria-label',`Prize: ${prizeName(s)}. ${n} of ${NEED} stars`);b.onclick=()=>{prime();say(db.won[id(s)]?`You won ${prizeName(s)}!`:`Get ${NEED-n} more ${NEED-n===1?'star':'stars'} to win ${prizeName(s)}!`);b.classList.remove('hop');void b.offsetWidth;b.classList.add('hop');};return b;}
+  b.setAttribute('aria-label',`Prize: ${prizeName(s)}. ${n} of ${NEED} stars`);b.onclick=()=>{prime();say(db.won[id(s)]?['You won',prizeName(s)+'!']:[moreStars(NEED-n),prizeName(s)+'!']);b.classList.remove('hop');void b.offsetWidth;b.classList.add('hop');};return b;}
 /* for the end of a level: 15 star slots marching towards the prize */
 function strip(level){const s=setOf(level),d=el('div','lw-strip'),n=setStars(s);d.append(el('div','lw-slots',Array.from({length:NEED},(_,i)=>`<i class="${i<n?'on':''}" style="animation-delay:${i*.04}s">${STAR}</i>`).join('')),prizePic(s));return d;}
-function praise(level,r){const left=NEED-setStars(setOf(level));return r.newPrize?'':r.stars===3?`Three stars! ${left} more to win ${prizeName(setOf(level))}.`:r.stars?`You got ${r.stars} ${r.stars===1?'star':'stars'}. Play again to get all three!`:'Play again and listen carefully to win stars!';}
+function praise(level,r){const left=NEED-setStars(setOf(level));return r.newPrize?'':r.stars===3?(left?['Three stars!',moreStars(left),prizeName(setOf(level))+'!']:['Three stars!']):r.stars?[`You got ${r.stars} ${r.stars===1?'star':'stars'}. Play again to get all three!`]:['Play again, and listen carefully, to win stars!'];}
 function celebrate(s,then){const o=el('div','lw-full lw-cel'),c=el('div','lw-rain',Array.from({length:40},(_,i)=>`<i style="left:${(i*37)%100}%;background:${COL[i%6]};animation-delay:${(i*.13)%2.600}s;animation-duration:${2.400+(i%5)*.4}s"></i>`).join(''));const p=el('div','lw-bigpic');p.append(prizePic(s));const b=el('button','lw-ok','<svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>');b.setAttribute('aria-label','Yay');
-  o.append(c,el('h2','','You won!'),p,el('p','lw-show','Show your grown-up'),b);o.setAttribute('role','dialog');document.body.append(o);say(`You did it! You got all the stars! You won ${prizeName(s)}! Go and show your grown up!`);b.onclick=()=>{o.remove();hush();if(then)then();};}
+  o.append(c,el('h2','','You won!'),p,el('p','lw-show','Show your grown-up'),b);o.setAttribute('role','dialog');document.body.append(o);say(['You did it! You got all the stars!','You won',prizeName(s)+'!','Go and show your grown up!']);b.onclick=()=>{o.remove();hush();if(then)then();};}
 
 /* ==================== GROWN-UPS ==================== */
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -285,7 +302,7 @@ function grownups(){hush();const a=R(6,9),b=R(6,9),o=el('div','lw-full lw-up');o
     <h3>Question level</h3><div class="lw-seg">${[[-1,'Easier'],[0,'Normal'],[1,'Harder']].map(([n,t])=>`<button data-e="${n}" class="${(db.ease||0)===n?'on':''}">${t}</button>`).join('')}</div>
     <h3>How the learning is going</h3>${st.length?`<div class="lw-stats">${st.map(k=>{const[r,t]=db.stat[k];return`<div><span>${KINDS[k].name}</span><i><b style="width:${r/t*100}%"></b></i><span>${r} of ${t} right</span></div>`;}).join('')}</div>`:'<p>Nothing yet. Results appear after the first questions.</p>'}
     <h3>Levels</h3><div class="lw-acts"><button data-a="all">${db.all[G.game]?'Lock levels again':'Open all levels'}</button></div>
-    <p class="lw-small">Stars, prizes and photos are kept only on this device, in this browser.</p></div>`;
+    <p class="lw-small">Stars, prizes and photos are kept only on this device, in this browser.</p>${noted?`<p class="lw-small">${esc(noted)}</p>`:''}</div>`;
     o.querySelectorAll('.lw-set').forEach(x=>x.querySelector('.lw-thumb').append(prizePic(+x.dataset.s)));
     const ph=o.querySelector('[data-photo]');if(ph)ph.onchange=()=>photo(ph.files[0],open);const nm=o.querySelector('[data-name]');if(nm)nm.onchange=()=>{db.label[id(open)]=nm.value.trim();if(!nm.value.trim())delete db.label[id(open)];store();};}
   function keep(){const y=o.scrollTop;panel();o.scrollTop=y;}
@@ -340,11 +357,17 @@ addEventListener('pointerup',e=>{const b=e.target.closest&&e.target.closest('but
 addEventListener('pagehide',hush);
 
 /* if something does break, say so on the screen instead of doing nothing */
-let told=false;
+let told=false,noted='';
 function trouble(m){if(told)return;told=true;const d=el('div','lw-err');d.append(el('b','','The game hit a problem'),el('span','',esc(m).slice(0,400)));const b=el('button','','Reload');b.onclick=()=>location.reload();d.append(b);(document.body||document.documentElement).append(d);}
 addEventListener('error',e=>{if(e.message&&e.message!=='Script error.')trouble(e.message+' (line '+e.lineno+')');});
-window.LW={SET,PER,NEED,init(o){Object.assign(G,o);},begin,ask,answer,finish,praise,stars,setStars,setOf,sets,prizeButton,prizeName,strip,celebrate,grownups,gear,card,say,hush,hide,pips,
-  mute(m){quiet=m;if(m)hush();},allOpen:()=>!!db.all[G.game],pause(){hush();},_db:()=>db,_kinds:KINDS,_tiers:TIERS};
+function lines(){const L=new Set(YES.concat(['Good try. The answer is:','Look at the pattern. What comes next?','Three stars!','You won','You did it! You got all the stars!','Go and show your grown up!','Play again, and listen carefully, to win stars!','You got 1 star. Play again to get all three!','You got 2 stars. Play again to get all three!'])),a=x=>L.add(x);
+  for(const[e,p,o]of THINGS){a(`Count the ${p}. How many?`);a(`Which one has the most ${p}?`);a(`Which one has the fewest ${p}?`);a(`The ${o}.`);for(let n=1;n<=10;n++)a(many(n,e));}
+  for(let n=0;n<=20;n++){a(`Find the number ${n}.`);a(`Number ${n}.`);}for(let n=1;n<=17;n++){a(`${n}, ${n+1}, ${n+2}. What comes next?`);a(`${n}, ${n+1}, ${n+2}, ${n+3}.`);}for(let n=1;n<=7;n++){a(`${n} is the most.`);a(`${n} is the fewest.`);}
+  for(const l in WORDS)for(const[,w]of WORDS[l]){a(`Find the letter ${l}. ${l} is for ${w}.`);a(`${l} is for ${w}.`);a(`What letter does ${w} start with?`);a(`${w} starts with ${l}.`);}for(const s of SHAPES){a(`Find the ${s}.`);a(`The ${s}.`);}
+  for(let b=1;b<=5;b++){a(`And ${b} more. How many altogether?`);a(`Take away ${b}. How many are left?`);for(let n=1;n<=9;n++){if(n+b<=10)a(`${n} and ${b} make ${n+b}.`);if(n>b&&n<=6)a(`${n} take away ${b} is ${n-b}.`);}}
+  for(const[[,w],g]of RHYME){a(`What rhymes with ${w}?`);for(const[,x]of g){a(x+'.');a(`${w} rhymes with ${x}.`);}}for(let n=1;n<=15;n++)a(moreStars(n));for(const p in PRIZES)a(PRIZES[p][0]+'!');a('your prize!');return[...L];}
+window.LW={note(t){noted=t;},SET,PER,NEED,init(o){Object.assign(G,o);},begin,ask,prepare,show,answer,finish,praise,stars,setStars,setOf,sets,prizeButton,prizeName,strip,celebrate,grownups,gear,card,say,hush,hide,pips,
+  mute(m){quiet=m;if(m)hush();},allOpen:()=>!!db.all[G.game],pause(){hush();},_db:()=>db,_kinds:KINDS,_tiers:TIERS,_lines:lines,_clips:()=>clips};
 })();
 </script>
 <!-- /learn-and-win -->
@@ -459,7 +482,7 @@ void main(){float y=clamp((v.y-hz)/(1.05-hz),0.,1.);vec3 c=mix(lo,hi,pow(y,.75))
   gl_FragColor=vec4(c,1.);}`);
 
 const CARD=program(`attribute vec3 p;uniform mat4 V,J;uniform vec3 at;uniform vec2 bend;uniform float sc;varying vec2 uv;void main(){uv=vec2(p.x+1.,1.-p.y)*.5;vec4 c=V*vec4(at,1.);c.xy+=p.xy*sc;float d=c.z*c.z;c.x+=d*bend.x;c.y-=d*bend.y;gl_Position=J*c;}`,`precision mediump float;varying vec2 uv;uniform sampler2D t;void main(){vec4 c=texture2D(t,vec2(uv.x,uv.y));if(c.a<.05)discard;gl_FragColor=c;}`);
-function drawCard(i,x,y,z,s){gl.useProgram(CARD.p);const u=CARD.u;gl.uniformMatrix4fv(u.V,false,Vm);gl.uniformMatrix4fv(u.J,false,Jm);gl.uniform2f(u.bend,bendX,bendY);gl.uniform3f(u.at,x,y,z);gl.uniform1f(u.sc,s);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,cardTex[i]);gl.uniform1i(u.t,0);gl.disable(gl.CULL_FACE);curMesh=null;bind(cardQuad);gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0);gl.enable(gl.CULL_FACE);gl.useProgram(MAIN.p);}
+function drawCard(i,x,y,z,s){gl.useProgram(CARD.p);const u=CARD.u;gl.uniformMatrix4fv(u.V,false,Vm);gl.uniformMatrix4fv(u.J,false,Jm);gl.uniform2f(u.bend,bendX,bendY);gl.uniform3f(u.at,x,y,z);gl.uniform1f(u.sc,s);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,cardTex[qs.indexOf(qNow)*3+i]);gl.uniform1i(u.t,0);gl.disable(gl.CULL_FACE);curMesh=null;bind(cardQuad);gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0);gl.enable(gl.CULL_FACE);gl.useProgram(MAIN.p);}
 function mesh(v,ix){const b=gl.createBuffer(),e=gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STATIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(ix),gl.STATIC_DRAW);return{b,e,n:ix.length};}
@@ -730,9 +753,9 @@ function bossStep(dt){const b=boss;b.t+=dt;b.hop=Math.max(0,b.hop-dt*1.6);
   if(b.hop>0)b.s=D+lerp(30,10,b.hop);}
 
 /* ---------- learning questions: three jellies hold up answer cards, slice the right one ---------- */
-const cardTex=[0,1,2].map(()=>gl.createTexture());
-function loadCards(q){q.opts.forEach((o,i)=>{gl.bindTexture(gl.TEXTURE_2D,cardTex[i]);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,LW.card(o,256));gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);});}
-function questions(dt){for(const q of qs){if(!q.q&&!q.over&&q.s-D<40){if(state!=='play'){q.over=true;continue;}giant=0;q.q=LW.ask(L);loadCards(q.q);qNow=q;q.t=0;$('hint').hidden=true;}
+const cardTex=Array.from({length:9},()=>gl.createTexture());
+function loadCards(q,k){q.opts.forEach((o,i)=>{gl.bindTexture(gl.TEXTURE_2D,cardTex[k*3+i]);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,LW.card(o,256));gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);});}
+function questions(dt){for(const q of qs){if(!q.q&&!q.over&&q.s-D<40){if(state!=='play'){q.over=true;continue;}giant=0;q.q=LW.show(q.ready);qNow=q;q.t=0;$('hint').hidden=true;}
     if(q.q){q.t+=dt;if(!q.over){if(bot)tx=LANE[botWrong?(q.q.ans+1)%3:q.q.ans];if(q.s-D<3.8)swingNow();
         if(q.s-D<2.2){q.over=true;q.t=0;q.pick=px<-1.05?0:px>1.05?2:1;q.ok=LW.answer(q.q,q.pick);const x=LANE[q.pick],c=jelly((q.n+q.pick)%6,q.pick,q.n%5);swing=.62;cut(c,x,0,-q.s,1);burst(x,1,-q.s,c.c,10);
           if(q.ok){sfx('win2');burst(x,2.6,-q.s,[1,.82,.2],40,1.5);combo=0;}else sfx('tone',300,.25,{to:200,v:.2});}}
@@ -891,7 +914,7 @@ function home(){state='home';LW.hide();LW.hush();build(0);dragged=true;$('hint')
 const own=i=>i===0||LEVELS.some((_,l)=>save.rate[l]&&swordFor(l)===i);
 /* a brand new level first, then levels that still have stars to win */
 function nextLevel(){for(let i=0;i<save.open;i++)if(!save.rate[i])return i;for(let i=0;i<save.open;i++)if(LW.stars(i)<3)return i;return save.open-1;}
-function play(i){Snd.init();LW.begin(i);build(i);state='play';dragged=i>0&&save.seen;$('hint').hidden=dragged;drawHearts();$('stars').textContent=0;$('bar').firstElementChild.style.width=0;show('');$('hud').hidden=false;}
+function play(i){Snd.init();LW.begin(i);build(i);qs.forEach((q,k)=>{q.ready=LW.prepare(i);loadCards(q.ready,k);});state='play';dragged=i>0&&save.seen;$('hint').hidden=dragged;drawHearts();$('stars').textContent=0;$('bar').firstElementChild.style.width=0;show('');$('hud').hidden=false;}
 function pause(){if(state!=='play')return;state='pause';LW.pause();show('pause');}
 function resume(){if(state!=='pause')return;show('');$('hud').hidden=false;state='play';last=0;}
 
@@ -920,7 +943,7 @@ cv.addEventListener('webglcontextlost',e=>e.preventDefault());cv.addEventListene
 let last=0,manual=false;
 function frame(t){requestAnimationFrame(frame);if(manual)return;const dt=last?Math.min(.05,(t-last)/1000):.016;last=t;if(state!=='pause')step(dt);render();
   slow=dt>.024&&dt<.05?slow+1:Math.max(0,slow-.5);if(slow>50&&maxRatio>1){maxRatio-=.5;slow=0;resize();}}
-LW.init({game:'jelly-slash',levels:LEVELS.length,first:'yoghurt',duck:on=>{Snd.duck=on;Snd.level();},changed:()=>{if(state==='home')home();}});
+LW.init({game:'jelly-slash',levels:LEVELS.length,first:'yoghurt',audio:()=>{Snd.init();return Snd.ctx;},duck:on=>{Snd.duck=on;Snd.level();},changed:()=>{if(state==='home')home();}});
 if(save.rate[9]&&save.open<11)save.open=11;   // carried on from the first ten levels
 $('home').append(LW.gear());
 shots=thumbs();muteUI();home();requestAnimationFrame(frame);
