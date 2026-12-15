@@ -21,6 +21,8 @@ Open `index.html` — it links out to every game below.
   blocks evenly into two, then write the number sentence.
 - **Jelly Slash** (`jelly-slash.html`) — just for fun, ages 4+. Drag left and right to
   steer a sword down a 3D path, slice the jellies, dodge the striped walls. Ten levels.
+- **Turbo Coast** (`turbo-coast.html`) — just for fun. 3D arcade car racing: drag to
+  steer, tap for nitro. Five tracks, six cars.
 
 ## Development
 
