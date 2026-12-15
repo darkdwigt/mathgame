@@ -40,6 +40,12 @@ new game, copy the engine verbatim and change **only** the `GAME` config object
   picked; a wrong block costs one of 3 lives. Content lives in the `QUESTIONS` array
   (`steps` + exactly `12 − steps.length` `traps`). Its own dark "sweet shop" look (Fredoka +
   Nunito), deliberately not the pastel kid theme. SA notation: decimal comma, m·s⁻².
+- `jelly-slash.html` — **Not part of the shared engine, and not a maths game.** A 3D
+  endless-runner style sword game for ages 4+, drawn with raw WebGL and no libraries. Drag
+  left/right is the only control. Levels are text rows in the `LEVELS` array (legend in the
+  comment above it); always leave one lane free of `#`. Everything on screen is a list of
+  primitive parts (`model([...])`). Headless check: set `manual=true`, then
+  `play(i); bot=true; dragged=true;` and call `step(1/60)` until `state` is `win`.
 
 ## The shared engine (identical in every game)
 

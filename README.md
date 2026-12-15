@@ -19,6 +19,8 @@ Open `index.html` — it links out to every game below.
   composite.
 - **Halving Towers** (`halving-towers.html`) — younger kids. Split a tower of
   blocks evenly into two, then write the number sentence.
+- **Jelly Slash** (`jelly-slash.html`) — just for fun, ages 4+. Drag left and right to
+  steer a sword down a 3D path, slice the jellies, dodge the striped walls. Ten levels.
 
 ## Development
 
