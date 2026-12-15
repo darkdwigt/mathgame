@@ -368,10 +368,19 @@ const PROPS=[
 const CLOUD=model([[G.ball,S(2.6,1.3,1),WHITE,0],[G.ball,A(T(2.2,-.2,0),S(1.8,.95,.9)),WHITE,0],[G.ball,A(T(-2.2,-.3,0),S(1.9,.9,.9)),WHITE,0],[G.ball,A(T(.8,.8,0),S(1.6,1.2,.9)),WHITE,0]]);
 
 /* ============================== SOUND ============================== */
+/* one original tune per world: 32 steps of semitones above the key (_ is a rest), and a bass note for each 8 steps */
+const _=null,SONGS=[
+  {key:523,beat:.165,voice:'triangle',bass:[0,-3,5,7],tune:[0,_,4,7,_,7,4,_, 9,_,7,4,_,0,4,_, 5,_,9,12,_,9,5,_, 7,9,7,4,2,_,7,_]},
+  {key:466,beat:.18,voice:'triangle',bass:[0,5,0,7],tune:[7,_,_,4,_,_,7,_, 9,_,_,5,_,9,_,_, 7,_,4,0,_,4,7,_, 11,_,_,7,_,2,5,_]},
+  {key:587,beat:.15,voice:'triangle',bass:[0,0,5,7],tune:[0,0,7,_,9,9,7,_, 4,_,4,5,7,_,_,_, 9,_,12,_,9,7,5,_, 7,_,2,4,2,_,-1,_]},
+  {key:494,beat:.175,voice:'sine',bass:[0,-5,-3,5],tune:[12,_,7,_,4,_,7,_, 11,_,7,_,2,_,7,_, 9,_,4,_,0,_,4,_, 9,_,5,4,2,_,0,_]},
+  {key:440,beat:.155,voice:'triangle',minor:true,bass:[0,0,5,-5],tune:[0,_,3,7,_,12,_,10, _,7,_,3,5,_,7,_, 5,_,8,12,_,8,_,5, 7,_,10,_,7,5,3,2]},
+];
 const Snd={ctx:null,muted:false,
   init(){if(this.ctx){if(this.ctx.state!=='running')this.ctx.resume();return;}
     const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
-    try{const c=this.ctx=new C();this.out=c.createGain();this.out.gain.value=this.muted?0:.55;this.out.connect(c.destination);
+    try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}   // be heard even in silent mode, where supported
+    try{const c=this.ctx=new C();this.out=c.createGain();this.out.gain.value=this.muted?0:.8;this.lim=c.createDynamicsCompressor();this.out.connect(this.lim);this.lim.connect(c.destination);
       const n=c.createBuffer(1,c.sampleRate*.5,c.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;this.noise=n;c.resume();
       this.next=c.currentTime+.1;this.step=0;setInterval(()=>this.music(),90);}catch(e){this.ctx=null;}},
   tone(f,d,o={}){const c=this.ctx;if(!c||c.state!=='running')return;const t=(o.at||c.currentTime)+(o.wait||0),a=c.createOscillator(),g=c.createGain();
@@ -390,14 +399,15 @@ const Snd={ctx:null,muted:false,
   win(){[523,659,784,1047,784,1047,1319].forEach((f,i)=>this.tone(f,.3,{wait:i*.11,v:.22}));},
   sad(){[392,349,311].forEach((f,i)=>this.tone(f,.32,{wait:i*.17,v:.2}));},
   music(){const c=this.ctx;if(!c||c.state!=='running'||document.hidden)return;if(this.next<c.currentTime)this.next=c.currentTime+.05;
-    while(this.next<c.currentTime+.25){if(state!=='pause'){
-      const root=[262,294,330,247,220][W]||262,q=[0,2,4,7,9,12,14,16],i=this.step%32,bar=this.step>>3&3,
-        tune=[0,-1,2,3,4,-1,3,-1, 2,-1,3,2,1,-1,0,-1, 2,-1,4,5,6,-1,5,-1, 4,3,2,-1,1,-1,0,-1][i],bass=[0,9,5,7][bar];
-      if(tune>=0)this.tone(root*Math.pow(2,q[tune]/12),.22,{at:this.next,v:.065});
-      if(i%4===0)this.tone(root/4*Math.pow(2,bass/12),.3,{at:this.next,v:.15});
-      if(i%4===2)this.tone(root/2*Math.pow(2,(bass+7)/12),.12,{at:this.next,v:.05});}
-      this.step++;this.next+=.19;}},
-  mute(m){this.muted=m;if(this.out)this.out.gain.value=m?0:.55;}};
+    while(this.next<c.currentTime+.25){if(state!=='pause'&&state!=='lose'){
+      const s=SONGS[W],i=this.step%32,at=this.next,hz=n=>s.key*Math.pow(2,n/12),n=s.tune[i],b=s.bass[i>>3],quiet=state==='home'?.6:1;
+      if(n!==null){this.tone(hz(n),.26,{at,v:.17*quiet,type:s.voice});this.tone(hz(n+12),.12,{at,v:.05*quiet,type:'sine'});}
+      if(i%4===0)this.tone(hz(b-24),.3,{at,v:.26*quiet});
+      if(i%4===2)for(const k of[0,s.minor?3:4,7])this.tone(hz(b-12+k),.13,{at,v:.05*quiet});
+      if(i%8===0)this.tone(130,.14,{at,to:45,v:.3*quiet,type:'sine'});
+      if(i%8===4)this.tone(900,.05,{at,to:300,v:.07*quiet,type:'square'});}
+      this.step++;this.next+=SONGS[W].beat;}},
+  mute(m){this.muted=m;if(this.out)this.out.gain.value=m?0:.8;}};
 const sfx=(n,...a)=>{if(state!=='home')Snd[n](...a);};
 
 /* ============================== SAVED PROGRESS ============================== */
