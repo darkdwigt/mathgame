@@ -40,7 +40,7 @@ new game, copy the engine verbatim and change **only** the `GAME` config object
   picked; a wrong block costs one of 3 lives. Content lives in the `QUESTIONS` array
   (`steps` + exactly `12 − steps.length` `traps`). Its own dark "sweet shop" look (Fredoka +
   Nunito), deliberately not the pastel kid theme. SA notation: decimal comma, m·s⁻².
-- `jelly-slash.html`, `turbo-coast.html`, `learn-and-win.js` — **Not part of the shared
+- `jelly-slash.html`, `turbo-coast.html`, `shadow-sparks.html`, `learn-and-win.js` — **Not part of the shared
   engine.** Games for ages 4 to 7, see "Kids' games" below.
 
 ## Kids' games (learning, stars and prizes)
@@ -73,7 +73,11 @@ pictures, never text alone.
   always leave one lane free of `#`. Questions are slotted in by `withQuestions`.
 - `turbo-coast.html`: raw WebGL2. Tracks are wiggly loops in `TRACKS`; races 6 to 10 are the same
   loops reversed. All car and sign designs are original; do not add real car brands.
-- Headless check for both: `manual=true`, start a level (`play(i)` or `start(i)`), `bot=true;
+- `shadow-sparks.html`: canvas 2D. Opponents are rows in `FOES`, looks in `LOOKS`, moves are timed
+  poses in `POSE` and `MOVES`. Questions come up when the opponent's bar passes each `MARK`, with
+  no time limit, and a right answer charges the super move. Avoid canvas `shadowBlur`, it is slow
+  on iPads; use `glow` and `neon`. Cartoon hits only: no blood, weapons or death.
+- Headless check for all three: `manual=true`, start a level (`play(i)`, or `start(i)` in Turbo Coast), `bot=true;
   dragged=true;` then `step(1/60)` until `state` changes. `botWrong=true` answers wrongly.
 
 ## The shared engine (identical in every game)

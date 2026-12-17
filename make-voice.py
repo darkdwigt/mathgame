@@ -3,7 +3,7 @@
 
 Needs: pip install kokoro-onnx soundfile, ffmpeg, and kokoro-v1.0.onnx + voices-v1.0.bin from
 https://github.com/thewh1teagle/kokoro-onnx/releases (open-source Kokoro voice, Apache 2.0).
-Usage: python3 make-voice.py lines.json model-folder
+Usage: python3 make-voice.py lines.json model-folder [--all]   (only new lines are recorded unless --all)
 lines.json is the output of LW._lines() in the browser console of a kids' game.
 File layout: 4 bytes header length, JSON {line: [offset, size]}, then one small MP3 per line."""
 import json, re, struct, subprocess, sys, os
@@ -28,8 +28,13 @@ def trim(a, sr):
     return a
 def main(lines, models):
     k = Kokoro(os.path.join(models, "kokoro-v1.0.onnx"), os.path.join(models, "voices-v1.0.bin"))
-    index, blob, secs = {}, b"", 0
+    index, blob, secs, old = {}, b"", 0, {}
+    if os.path.exists("kids-voice.bin") and "--all" not in sys.argv:  # keep clips that exist, record only new lines
+        b = open("kids-voice.bin", "rb").read(); n = struct.unpack("<I", b[:4])[0]
+        old = {t: b[4 + n + o:4 + n + o + z] for t, (o, z) in json.loads(b[4:4 + n]).items()}
     for i, t in enumerate(json.load(open(lines, encoding="utf-8"))):
+        if t in old:
+            index[t] = [len(blob), len(old[t])]; blob += old[t]; continue
         a, sr = k.create(spoken(t), voice=VOICE, speed=SPEED, lang="en-gb")
         a = trim(a, sr); secs += len(a) / sr
         mp3 = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", "-b:a", "40k", "-write_xing", "0", "-map_metadata", "-1", "-f", "mp3", "-"],

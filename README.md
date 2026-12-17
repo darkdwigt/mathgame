@@ -23,8 +23,10 @@ Open `index.html` — it links out to every game below.
   the jellies, dodge the striped walls. Twenty levels.
 - **Turbo Coast** (`turbo-coast.html`) — ages 4 to 7. 3D arcade car racing: drag to steer,
   tap for nitro. Ten races, ten cars.
+- **Shadow Sparks** (`shadow-sparks.html`) — ages 4 to 7. Side-view shadow fighting with
+  big buttons. Twenty opponents, eleven looks.
 
-Both ask three spoken questions per level. Right answers earn stars, and the 15 stars in a
+All three ask three spoken questions per level. Right answers earn stars, and the 15 stars in a
 set of five levels win a real prize that a grown-up picks (the **Grown-ups** button on the
 game's menu). The shared code is `learn-and-win.js`.
 
