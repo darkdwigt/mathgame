@@ -19,6 +19,9 @@ Open `index.html` — it links out to every game below.
   composite.
 - **Halving Towers** (`halving-towers.html`) — younger kids. Split a tower of
   blocks evenly into two, then write the number sentence.
+- **Step Chain** (`step-chain.html`) — Grade 10–11 Physics. Drag a chain through
+  adjacent blocks on a 3×4 board to put the solution steps in order (formula,
+  substitution, answer), avoiding blocks with common mistakes. Three lives.
 - **Jelly Slash** (`jelly-slash.html`) — ages 4 to 7. Slide a sword down a 3D path, slice
   the jellies, dodge the striped walls. Twenty levels.
 - **Turbo Coast** (`turbo-coast.html`) — ages 4 to 7. 3D arcade car racing: drag to steer,
